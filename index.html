@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="vi" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Study & Focus Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tone.js for gentle notification sounds (no external audio URLs) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom smooth transitions and scrollbar */
+        * {
+            transition: background-color 0.25s ease, border-color 0.25s ease, color 0.15s ease;
+        }
+        .progress-ring__circle {
+            transition: stroke-dashoffset 0.5s linear, stroke 0.3s ease;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+        /* Subtle custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.4);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.7);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen font-sans antialiased selection:bg-brand-100 selection:text-brand-700 dark:selection:bg-brand-900 dark:selection:text-brand-100">
+
+    <!-- Toast Notification Container (instead of alert) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 pointer-events-none transition-all duration-300 bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-4 py-3 rounded-2xl shadow-lg flex items-center gap-3 text-sm font-medium max-w-sm">
+        <span id="toast-icon" class="text-lg">✨</span>
+        <span id="toast-message">Thông báo</span>
+    </div>
+
+    <!-- Main App Container -->
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        <!-- Header Section: Greeting, Clock & Theme Toggle -->
+        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+            <div>
+                <div class="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+                    <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span id="current-date">Đang tải ngày...</span>
+                    <span>•</span>
+                    <span id="current-time" class="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">--:--:--</span>
+                </div>
+                <h1 id="greeting" class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+                    Chào bạn, chúc một ngày học tập hiệu quả!
+                </h1>
+            </div>
+
+            <div class="flex items-center gap-3 self-start sm:self-center">
+                <!-- Daily Sessions Badge -->
+                <div class="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm text-sm">
+                    <span class="text-amber-500">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 2L14.8 8.6L22 9.2L16.5 13.9L18.2 21L12 17.2L5.8 21L7.5 13.9L2 9.2L9.2 8.6L12 2Z"/>
+                        </svg>
+                    </span>
+                    <span class="text-slate-500 dark:text-slate-400">Hôm nay:</span>
+                    <span id="sessions-count" class="font-bold text-slate-900 dark:text-white tabular-nums">0</span>
+                    <span class="text-slate-500 dark:text-slate-400">phiên</span>
+                </div>
+
+                <!-- Dark/Light Mode Toggle -->
+                <button id="theme-toggle" aria-label="Chuyển đổi giao diện Sáng/Tối" class="p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <!-- Sun icon (shown in dark mode) -->
+                    <svg id="sun-icon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                    <!-- Moon icon (shown in light mode) -->
+                    <svg id="moon-icon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 block dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Grid Layout -->
+        <main class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Left Column: Pomodoro Timer & Quick Notes (5 cols on lg) -->
+            <div class="lg:col-span-5 flex flex-col gap-6">
+
+                <!-- 1. Pomodoro Focus Timer Card -->
+                <section class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-5">
+                        <h2 class="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                            <span class="p-1.5 rounded-xl bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                            </span>
+                            Đồng hồ Pomodoro
+                        </h2>
+                        <span id="timer-status-badge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                            Sẵn sàng
+                        </span>
+                    </div>
+
+                    <!-- Mode Switcher Pills -->
+                    <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl mb-6">
+                        <button data-mode="focus" class="mode-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm">
+                            Tập trung
+                        </button>
+                        <button data-mode="short" class="mode-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200">
+                            Nghỉ ngắn
+                        </button>
+                        <button data-mode="long" class="mode-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200">
+                            Nghỉ dài
+                        </button>
+                    </div>
+
+                    <!-- Circular Progress Timer Display -->
+                    <div class="relative flex items-center justify-center my-4">
+                        <svg class="w-56 h-56 sm:w-60 sm:h-60" viewBox="0 0 220 220">
+                            <!-- Background circle -->
+                            <circle
+                                class="text-slate-100 dark:text-slate-800"
+                                stroke-width="10"
+                                stroke="currentColor"
+                                fill="transparent"
+                                r="96"
+                                cx="110"
+                                cy="110"
+                            />
+                            <!-- Progress circle -->
+                            <circle
+                                id="progress-ring"
+                                class="progress-ring__circle text-brand-500"
+                                stroke-width="10"
+                                stroke-linecap="round"
+                                stroke="currentColor"
+                                fill="transparent"
+                                r="96"
+                                cx="110"
+                                cy="110"
+                            />
+                        </svg>
+                        <!-- Center Time Text -->
+                        <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                            <span id="timer-display" class="text-5xl sm:text-6xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                                25:00
+                            </span>
+                            <span id="timer-mode-label" class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1.5">
+                                Phiên tập trung • 25 phút
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Timer Controls -->
+                    <div class="flex items-center justify-center gap-3 mt-6">
+                        <button id="start-pause-btn" class="flex-1 sm:flex-none sm:min-w-[140px] py-3 px-6 rounded-2xl bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white font-semibold text-sm shadow-sm shadow-brand-500/20 flex items-center justify-center gap-2 transition-transform">
+                            <svg id="play-icon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M8 5v14l11-7z"/>
+                            </svg>
+                            <svg id="pause-icon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                            </svg>
+                            <span id="start-pause-text">Bắt đầu</span>
+                        </button>
+                        <button id="reset-btn" aria-label="Đặt lại đồng hồ" class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-medium text-sm flex items-center justify-center gap-1.5 transition-colors" title="Đặt lại">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- 3. Quick Notes Card -->
+                <section class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex flex-col flex-1">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                            <span class="p-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                            </span>
+                            Ghi chú nhanh
+                        </h2>
+                        <span id="notes-save-status" class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 opacity-0 transition-opacity">
+                            Đã lưu tự động
+                        </span>
+                    </div>
+                    <textarea
+                        id="quick-notes"
+                        rows="6"
+                        placeholder="Viết nhanh công thức, ý tưởng, từ vựng mới hoặc nhắc nhở trong ngày... Mọi thứ đều được lưu tự động."
+                        class="w-full flex-1 min-h-[150px] p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 resize-none leading-relaxed"
+                    ></textarea>
+                    <div class="flex items-center justify-between mt-3 text-xs text-slate-400 dark:text-slate-500">
+                        <span id="notes-char-count">0 ký tự</span>
+                        <button id="clear-notes-btn" class="hover:text-rose-500 transition-colors font-medium">
+                            Xóa ghi chú
+                        </button>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Right Column: To-Do List (7 cols on lg) -->
+            <div class="lg:col-span-7 flex flex-col">
+                <section class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex flex-col h-full">
+
+                    <!-- To-Do Header & Progress Bar -->
+                    <div class="mb-5">
+                        <div class="flex items-center justify-between mb-3">
+                            <h2 class="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                                <span class="p-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                                    </svg>
+                                </span>
+                                Danh sách việc cần làm
+                            </h2>
+                            <span id="task-progress-text" class="text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                                0/0 hoàn thành (0%)
+                            </span>
+                        </div>
+
+                        <!-- Progress bar -->
+                        <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                            <div id="task-progress-bar" class="h-full bg-gradient-to-r from-brand-500 to-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Add New Task Form -->
+                    <form id="todo-form" class="flex flex-col sm:flex-row gap-2.5 mb-5">
+                        <input
+                            type="text"
+                            id="todo-input"
+                            placeholder="Thêm nhiệm vụ mới..."
+                            class="flex-1 px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500"
+                            required
+                        />
+                        <div class="flex gap-2.5">
+                            <select
+                                id="todo-priority"
+                                aria-label="Mức độ ưu tiên"
+                                class="px-3.5 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 text-sm text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-brand-500/40 cursor-pointer"
+                            >
+                                <option value="high">Cao</option>
+                                <option value="medium" selected>Trung bình</option>
+                                <option value="low">Thấp</option>
+                            </select>
+                            <button
+                                type="submit"
+                                class="px-5 py-3 rounded-2xl bg-slate-900 dark:bg-brand-600 hover:bg-slate-800 dark:hover:bg-brand-700 active:scale-[0.98] text-white font-semibold text-sm flex items-center justify-center gap-1.5 transition-all whitespace-nowrap"
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                                </svg>
+                                Thêm
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Filter Tabs -->
+                    <div class="flex items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-slate-800 mb-4 flex-wrap">
+                        <div class="flex items-center gap-1.5">
+                            <button data-filter="all" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300">
+                                Tất cả
+                            </button>
+                            <button data-filter="active" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                                Chưa xong
+                            </button>
+                            <button data-filter="completed" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                                Đã xong
+                            </button>
+                        </div>
+                        <button id="clear-completed-btn" class="text-xs font-medium text-slate-400 hover:text-rose-500 transition-colors">
+                            Dọn việc đã xong
+                        </button>
+                    </div>
+
+                    <!-- Task List Container -->
+                    <ul id="todo-list" class="flex-1 space-y-2.5 overflow-y-auto max-h-[480px] pr-1">
+                        <!-- Tasks will be rendered here by JavaScript -->
+                    </ul>
+
+                    <!-- Empty State -->
+                    <div id="empty-state" class="hidden flex-col items-center justify-center py-12 text-center">
+                        <div class="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-3">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                        <p class="text-sm font-medium text-slate-600 dark:text-slate-300">Không có công việc nào ở mục này</p>
+                        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Thêm một nhiệm vụ mới phía trên để bắt đầu nhé!</p>
+                    </div>
+
+                </section>
+            </div>
+        </main>
+
+        <!-- Minimal Footer -->
+        <footer class="mt-8 text-center text-xs text-slate-400 dark:text-slate-500">
+            Dữ liệu được lưu cục bộ trên trình duyệt của bạn (localStorage) • Study & Focus Dashboard
+        </footer>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // =========================================================================
+            // 1. UTILITIES & TOAST NOTIFICATION
+            // =========================================================================
+            const toastEl = document.getElementById('toast');
+            const toastMessage = document.getElementById('toast-message');
+            const toastIcon = document.getElementById('toast-icon');
+            let toastTimeout;
+
+            function showToast(message, icon = '✨') {
+                toastMessage.textContent = message;
+                toastIcon.textContent = icon;
+                toastEl.classList.remove('translate-y-20', 'opacity-0');
+                clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => {
+                    toastEl.classList.add('translate-y-20', 'opacity-0');
+                }, 3000);
+            }
+
+            // Gentle chime sound using Tone.js when timer ends
+            function playNotificationSound() {
+                try {
+                    const synth = new Tone.Synth({
+                        oscillator: { type: 'sine' },
+                        envelope: { attack: 0.05, decay: 0.3, sustain: 0.2, release: 1.2 }
+                    }).toDestination();
+                    const now = Tone.now();
+                    synth.triggerAttackRelease('C5', '8n', now);
+                    synth.triggerAttackRelease('E5', '8n', now + 0.15);
+                    synth.triggerAttackRelease('G5', '4n', now + 0.3);
+                } catch (e) {
+                    // Fail silently if audio context isn't unlocked
+                }
+            }
+
+            // =========================================================================
+            // 2. THEME TOGGLE (Light / Dark Mode)
+            // =========================================================================
+            const htmlEl = document.documentElement;
+            const themeToggleBtn = document.getElementById('theme-toggle');
+            const savedTheme = localStorage.getItem('study_theme');
+
+            if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                htmlEl.classList.add('dark');
+                htmlEl.classList.remove('light');
+            }
+
+            themeToggleBtn.addEventListener('click', () => {
+                const isDark = htmlEl.classList.toggle('dark');
+                htmlEl.classList.toggle('light', !isDark);
+                localStorage.setItem('study_theme', isDark ? 'dark' : 'light');
+            });
+
+            // =========================================================================
+            // 3. LIVE CLOCK, DATE & FRIENDLY GREETING
+            // =========================================================================
+            const dateEl = document.getElementById('current-date');
+            const timeEl = document.getElementById('current-time');
+            const greetingEl = document.getElementById('greeting');
+
+            function updateDateTime() {
+                const now = new Date();
+                const optionsDate = { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' };
+                dateEl.textContent = now.toLocaleDateString('vi-VN', optionsDate);
+                timeEl.textContent = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+                const hour = now.getHours();
+                if (hour >= 5 && hour < 12) {
+                    greetingEl.textContent = 'Chào buổi sáng! Sẵn sàng tập trung nhé.';
+                } else if (hour >= 12 && hour < 18) {
+                    greetingEl.textContent = 'Chào buổi chiều! Tiếp tục giữ vững phong độ.';
+                } else if (hour >= 18 && hour < 22) {
+                    greetingEl.textContent = 'Chào buổi tối! Hoàn thành nốt mục tiêu hôm nay nào.';
+                } else {
+                    greetingEl.textContent = 'Đêm đã muộn rồi, nhớ nghỉ ngơi giữ sức khỏe nhé!';
+                }
+            }
+            updateDateTime();
+            setInterval(updateDateTime, 1000);
+
+            // =========================================================================
+            // 4. POMODORO FOCUS TIMER
+            // =========================================================================
+            const MODES = {
+                focus: { minutes: 25, label: 'Phiên tập trung • 25 phút', colorClass: 'text-brand-500' },
+                short: { minutes: 5, label: 'Nghỉ ngắn • 5 phút', colorClass: 'text-emerald-500' },
+                long: { minutes: 15, label: 'Nghỉ dài • 15 phút', colorClass: 'text-indigo-500' }
+            };
+
+            let currentMode = 'focus';
+            let totalSeconds = MODES.focus.minutes * 60;
+            let remainingSeconds = totalSeconds;
+            let timerInterval = null;
+            let isRunning = false;
+
+            // Load today's completed sessions count
+            const todayKey = new Date().toISOString().slice(0, 10);
+            let sessionData = JSON.parse(localStorage.getItem('study_sessions')) || { date: todayKey, count: 0 };
+            if (sessionData.date !== todayKey) {
+                sessionData = { date: todayKey, count: 0 };
+                localStorage.setItem('study_sessions', JSON.stringify(sessionData));
+            }
+
+            const sessionsCountEl = document.getElementById('sessions-count');
+            const timerDisplay = document.getElementById('timer-display');
+            const timerModeLabel = document.getElementById('timer-mode-label');
+            const timerStatusBadge = document.getElementById('timer-status-badge');
+            const startPauseBtn = document.getElementById('start-pause-btn');
+            const startPauseText = document.getElementById('start-pause-text');
+            const playIcon = document.getElementById('play-icon');
+            const pauseIcon = document.getElementById('pause-icon');
+            const resetBtn = document.getElementById('reset-btn');
+            const modeBtns = document.querySelectorAll('.mode-btn');
+            const progressRing = document.getElementById('progress-ring');
+
+            const radius = progressRing.r.baseVal.value;
+            const circumference = radius * 2 * Math.PI;
+            progressRing.style.strokeDasharray = `${circumference} ${circumference}`;
+            progressRing.style.strokeDashoffset = 0;
+
+            sessionsCountEl.textContent = sessionData.count;
+
+            function setProgress(percent) {
+                const offset = circumference - (percent / 100) * circumference;
+                progressRing.style.strokeDashoffset = offset;
+            }
+
+            function updateTimerUI() {
+                const mins = Math.floor(remainingSeconds / 60).toString().padStart(2, '0');
+                const secs = (remainingSeconds % 60).toString().padStart(2, '0');
+                timerDisplay.textContent = `${mins}:${secs}`;
+                const percent = ((totalSeconds - remainingSeconds) / totalSeconds) * 100;
+                setProgress(100 - percent);
+
+                // Update document title while running
+                if (isRunning) {
+                    document.title = `(${mins}:${secs}) Study & Focus`;
+                } else {
+                    document.title = 'Study & Focus Dashboard';
+                }
+            }
+
+            function switchMode(mode) {
+                pauseTimer();
+                currentMode = mode;
+                totalSeconds = MODES[mode].minutes * 60;
+                remainingSeconds = totalSeconds;
+
+                // Update mode buttons styling
+                modeBtns.forEach(btn => {
+                    if (btn.dataset.mode === mode) {
+                        btn.className = 'mode-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm';
+                    } else {
+                        btn.className = 'mode-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200';
+                    }
+                });
+
+                // Update ring color
+                progressRing.classList.remove('text-brand-500', 'text-emerald-500', 'text-indigo-500');
+                progressRing.classList.add(MODES[mode].colorClass);
+                timerModeLabel.textContent = MODES[mode].label;
+                timerStatusBadge.textContent = 'Sẵn sàng';
+                updateTimerUI();
+            }
+
+            function startTimer() {
+                if (isRunning) return;
+                if (Tone.context.state !== 'running') {
+                    Tone.start().catch(() => {});
+                }
+                isRunning = true;
+                startPauseText.textContent = 'Tạm dừng';
+                playIcon.classList.add('hidden');
+                pauseIcon.classList.remove('hidden');
+                timerStatusBadge.textContent = currentMode === 'focus' ? 'Đang tập trung' : 'Đang nghỉ ngơi';
+
+                timerInterval = setInterval(() => {
+                    if (remainingSeconds > 0) {
+                        remainingSeconds--;
+                        updateTimerUI();
+                    } else {
+                        pauseTimer();
+                        playNotificationSound();
+                        if (currentMode === 'focus') {
+                            sessionData.count++;
+                            localStorage.setItem('study_sessions', JSON.stringify(sessionData));
+                            sessionsCountEl.textContent = sessionData.count;
+                            showToast('Tuyệt vời! Bạn đã hoàn thành 1 phiên tập trung.', '🎉');
+                        } else {
+                            showToast('Hết giờ nghỉ rồi! Quay lại tập trung thôi.', '⏰');
+                        }
+                        timerStatusBadge.textContent = 'Hoàn thành';
+                        remainingSeconds = totalSeconds;
+                        updateTimerUI();
+                    }
+                }, 1000);
+            }
+
+            function pauseTimer() {
+                isRunning = false;
+                clearInterval(timerInterval);
+                startPauseText.textContent = 'Bắt đầu';
+                playIcon.classList.remove('hidden');
+                pauseIcon.classList.add('hidden');
+                if (remainingSeconds < totalSeconds && remainingSeconds > 0) {
+                    timerStatusBadge.textContent = 'Đã tạm dừng';
+                }
+                document.title = 'Study & Focus Dashboard';
+            }
+
+            startPauseBtn.addEventListener('click', () => {
+                if (isRunning) pauseTimer();
+                else startTimer();
+            });
+
+            resetBtn.addEventListener('click', () => {
+                pauseTimer();
+                remainingSeconds = totalSeconds;
+                timerStatusBadge.textContent = 'Sẵn sàng';
+                updateTimerUI();
+            });
+
+            modeBtns.forEach(btn => {
+                btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+            });
+
+            updateTimerUI();
+
+            // =========================================================================
+            // 5. TO-DO LIST (with localStorage, priority, filters & progress bar)
+            // =========================================================================
+            const todoForm = document.getElementById('todo-form');
+            const todoInput = document.getElementById('todo-input');
+            const todoPriority = document.getElementById('todo-priority');
+            const todoList = document.getElementById('todo-list');
+            const emptyState = document.getElementById('empty-state');
+            const filterBtns = document.querySelectorAll('.filter-btn');
+            const clearCompletedBtn = document.getElementById('clear-completed-btn');
+            const progressText = document.getElementById('task-progress-text');
+            const progressBar = document.getElementById('task-progress-bar');
+
+            let tasks = JSON.parse(localStorage.getItem('study_todos')) || [
+                { id: 1, text: 'Ôn tập lại ghi chú bài học hôm qua', priority: 'high', completed: false },
+                { id: 2, text: 'Hoàn thành 1 phiên Pomodoro tập trung 25 phút', priority: 'medium', completed: false },
+                { id: 3, text: 'Uống đủ nước và giãn cơ sau giờ học', priority: 'low', completed: true }
+            ];
+            let currentFilter = 'all';
+
+            const PRIORITY_META = {
+                high: { label: 'Cao', classes: 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400 border-rose-200/50 dark:border-rose-800/50' },
+                medium: { label: 'Trung bình', classes: 'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200/50 dark:border-amber-800/50' },
+                low: { label: 'Thấp', classes: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200/50 dark:border-emerald-800/50' }
+            };
+
+            function saveTasks() {
+                localStorage.setItem('study_todos', JSON.stringify(tasks));
+            }
+
+            function updateProgress() {
+                const total = tasks.length;
+                const completed = tasks.filter(t => t.completed).length;
+                const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+                progressText.textContent = `${completed}/${total} hoàn thành (${percent}%)`;
+                progressBar.style.width = `${percent}%`;
+            }
+
+            function renderTasks() {
+                const filtered = tasks.filter(task => {
+                    if (currentFilter === 'active') return !task.completed;
+                    if (currentFilter === 'completed') return task.completed;
+                    return true;
+                });
+
+                todoList.innerHTML = '';
+
+                if (filtered.length === 0) {
+                    emptyState.classList.remove('hidden');
+                    emptyState.classList.add('flex');
+                } else {
+                    emptyState.classList.add('hidden');
+                    emptyState.classList.remove('flex');
+
+                    filtered.forEach(task => {
+                        const meta = PRIORITY_META[task.priority] || PRIORITY_META.medium;
+                        const li = document.createElement('li');
+                        li.className = `group flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-all ${
+                            task.completed
+                                ? 'bg-slate-50/70 dark:bg-slate-800/30 border-slate-100 dark:border-slate-800/60 opacity-75'
+                                : 'bg-white dark:bg-slate-800/60 border-slate-200/70 dark:border-slate-700/70 hover:border-brand-300 dark:hover:border-brand-700'
+                        }`;
+
+                        li.innerHTML = `
+                            <div class="flex items-center gap-3 flex-1 min-w-0">
+                                <button
+                                    data-action="toggle"
+                                    data-id="${task.id}"
+                                    aria-label="Đánh dấu hoàn thành"
+                                    class="w-5 h-5 rounded-lg border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
+                                        task.completed
+                                            ? 'bg-emerald-500 border-emerald-500 text-white'
+                                            : 'border-slate-300 dark:border-slate-600 hover:border-brand-500'
+                                    }"
+                                >
+                                    ${task.completed ? '<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>' : ''}
+                                </button>
+                                <span class="text-sm break-words ${task.completed ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-100 font-medium'}">
+                                    ${escapeHTML(task.text)}
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-2 flex-shrink-0">
+                                <span class="hidden sm:inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${meta.classes}">
+                                    ${meta.label}
+                                </span>
+                                <button
+                                    data-action="delete"
+                                    data-id="${task.id}"
+                                    aria-label="Xóa công việc"
+                                    class="p-1.5 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                </button>
+                            </div>
+                        `;
+                        todoList.appendChild(li);
+                    });
+                }
+
+                updateProgress();
+            }
+
+            function escapeHTML(str) {
+                return str.replace(/[&<>'"]/g, tag => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+                }[tag] || tag));
+            }
+
+            todoForm.addEventListener('submit', e => {
+                e.preventDefault();
+                const text = todoInput.value.trim();
+                if (!text) return;
+                tasks.unshift({
+                    id: Date.now(),
+                    text,
+                    priority: todoPriority.value,
+                    completed: false
+                });
+                todoInput.value = '';
+                saveTasks();
+                renderTasks();
+                showToast('Đã thêm công việc mới!', '✅');
+            });
+
+            todoList.addEventListener('click', e => {
+                const btn = e.target.closest('button[data-action]');
+                if (!btn) return;
+                const id = Number(btn.dataset.id);
+                const action = btn.dataset.action;
+
+                if (action === 'toggle') {
+                    const task = tasks.find(t => t.id === id);
+                    if (task) task.completed = !task.completed;
+                } else if (action === 'delete') {
+                    tasks = tasks.filter(t => t.id !== id);
+                }
+                saveTasks();
+                renderTasks();
+            });
+
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentFilter = btn.dataset.filter;
+                    filterBtns.forEach(b => {
+                        if (b === btn) {
+                            b.className = 'filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300';
+                        } else {
+                            b.className = 'filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800';
+                        }
+                    });
+                    renderTasks();
+                });
+            });
+
+            clearCompletedBtn.addEventListener('click', () => {
+                const completedCount = tasks.filter(t => t.completed).length;
+                if (completedCount === 0) return;
+                tasks = tasks.filter(t => !t.completed);
+                saveTasks();
+                renderTasks();
+                showToast(`Đã dọn ${completedCount} việc đã hoàn thành.`, '🧹');
+            });
+
+            renderTasks();
+
+            // =========================================================================
+            // 6. QUICK NOTES (Auto-saved to localStorage)
+            // =========================================================================
+            const notesTextarea = document.getElementById('quick-notes');
+            const notesSaveStatus = document.getElementById('notes-save-status');
+            const notesCharCount = document.getElementById('notes-char-count');
+            const clearNotesBtn = document.getElementById('clear-notes-btn');
+
+            let savedNotes = localStorage.getItem('study_quick_notes') || '';
+            notesTextarea.value = savedNotes;
+            notesCharCount.textContent = `${savedNotes.length} ký tự`;
+
+            let saveTimeout;
+            notesTextarea.addEventListener('input', () => {
+                const val = notesTextarea.value;
+                notesCharCount.textContent = `${val.length} ký tự`;
+                localStorage.setItem('study_quick_notes', val);
+
+                notesSaveStatus.classList.remove('opacity-0');
+                clearTimeout(saveTimeout);
+                saveTimeout = setTimeout(() => {
+                    notesSaveStatus.classList.add('opacity-0');
+                }, 1500);
+            });
+
+            clearNotesBtn.addEventListener('click', () => {
+                if (!notesTextarea.value) return;
+                notesTextarea.value = '';
+                notesCharCount.textContent = '0 ký tự';
+                localStorage.removeItem('study_quick_notes');
+                showToast('Đã xóa ghi chú nhanh.', '🗑️');
+            });
+        });
+    </script>
+</body>
+</html>
